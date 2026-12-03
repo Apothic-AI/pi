@@ -260,6 +260,12 @@ const OpenAICompletionsCompatProperties = {
 				"Whether all replayed assistant messages must include an empty reasoning_content field when reasoning is enabled. Default: auto-detected from URL.",
 		}),
 	),
+	reasoningDeltaFormat: opt(
+		union([stringLiteral("fragments"), stringLiteral("summaries")], {
+			description:
+				'Granularity of the reasoning deltas in a streamed response. "fragments" (default) splits one continuous thought mid-word, so consecutive deltas are appended exactly as sent. "summaries" sends one complete reasoning summary per delta, so summaries are separated by a blank line. Use "summaries" for gateways that stream reasoning as a list of summary titles.',
+		}),
+	),
 	thinkingFormat: opt(
 		union(
 			[

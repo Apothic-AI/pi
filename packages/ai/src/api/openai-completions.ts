@@ -179,6 +179,7 @@ type ResolvedOpenAICompletionsCompat = Omit<
 	| "supportsThinkingTokenBudget"
 	| "promptCacheKeyMode"
 	| "thinkingTokenBudgetField"
+	| "reasoningDeltaFormat"
 	| "supportsMidConvoSystemMessages"
 	| "supportsMidConvoToolAdditions"
 	| "vllmPriority"
@@ -187,6 +188,7 @@ type ResolvedOpenAICompletionsCompat = Omit<
 	promptCacheKeyMode?: OpenAICompletionsCompat["promptCacheKeyMode"];
 	supportsThinkingTokenBudget?: OpenAICompletionsCompat["supportsThinkingTokenBudget"];
 	thinkingTokenBudgetField?: OpenAICompletionsCompat["thinkingTokenBudgetField"];
+	reasoningDeltaFormat?: OpenAICompletionsCompat["reasoningDeltaFormat"];
 	supportsMidConvoSystemMessages?: OpenAICompletionsCompat["supportsMidConvoSystemMessages"];
 	supportsMidConvoToolAdditions?: OpenAICompletionsCompat["supportsMidConvoToolAdditions"];
 	vllmPriority?: OpenAICompletionsCompat["vllmPriority"];
@@ -307,6 +309,18 @@ function resolveCacheRetention(cacheRetention?: CacheRetention, env?: ProviderEn
 		return "long";
 	}
 	return "short";
+}
+
+/**
+ * Separate two whole reasoning summaries with a blank line. One newline is only a soft wrap in the
+ * markdown the thinking block is rendered with, so it would keep the summaries on one line; a
+ * summary that already ends in a blank line needs none.
+ */
+function reasoningSummarySeparator(thinking: string): string {
+	if (thinking.length === 0 || thinking.endsWith("\n\n")) {
+		return "";
+	}
+	return thinking.endsWith("\n") ? "\n" : "\n\n";
 }
 
 export const stream: StreamFunction<"openai-completions", OpenAICompletionsOptions> = (
@@ -600,11 +614,15 @@ export const stream: StreamFunction<"openai-completions", OpenAICompletionsOptio
 									? "reasoning_content"
 									: foundReasoningField;
 							const block = ensureThinkingBlock(thinkingSignature);
-							block.thinking += delta;
+							// A channel that sends one whole summary per delta needs a separator between them; a
+							// fragment channel splits one thought mid-word, so its deltas stay glued.
+							const separator =
+								compat.reasoningDeltaFormat === "summaries" ? reasoningSummarySeparator(block.thinking) : "";
+							block.thinking += separator + delta;
 							stream.push({
 								type: "thinking_delta",
 								contentIndex: getContentIndex(block),
-								delta,
+								delta: separator + delta,
 								partial: output,
 							});
 						}
@@ -1657,6 +1675,9 @@ function detectCompat(model: Model<"openai-completions">): ResolvedOpenAIComplet
 		requiresToolsWithToolHistory: false,
 		requiresThinkingAsText: false,
 		requiresReasoningContentOnAssistantMessages: isDeepSeek,
+		// Reasoning deltas are fragments of one thought unless a provider declares otherwise; no URL is
+		// known to stream whole summaries per delta, so this stays opt-in through model compat.
+		reasoningDeltaFormat: "fragments",
 		thinkingFormat: isDeepSeek
 			? "deepseek"
 			: isZai
@@ -1718,6 +1739,7 @@ function getCompat(model: Model<"openai-completions">): ResolvedOpenAICompletion
 		requiresReasoningContentOnAssistantMessages:
 			model.compat.requiresReasoningContentOnAssistantMessages ??
 			detected.requiresReasoningContentOnAssistantMessages,
+		reasoningDeltaFormat: model.compat.reasoningDeltaFormat ?? detected.reasoningDeltaFormat,
 		thinkingFormat: model.compat.thinkingFormat ?? detected.thinkingFormat,
 		openRouterRouting: model.compat.openRouterRouting ?? {},
 		vercelGatewayRouting: model.compat.vercelGatewayRouting ?? detected.vercelGatewayRouting,

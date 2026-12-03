@@ -14,7 +14,7 @@ const emptyUsage: Usage = {
 
 const baseCompat: Omit<
 	Required<OpenAICompletionsCompat>,
-	"promptCacheKeyMode" | "thinkingTokenBudgetField" | "vllmPriority"
+	"promptCacheKeyMode" | "thinkingTokenBudgetField" | "reasoningDeltaFormat" | "vllmPriority"
 > & {
 	thinkingTokenBudgetField?: OpenAICompletionsCompat["thinkingTokenBudgetField"];
 } = {
